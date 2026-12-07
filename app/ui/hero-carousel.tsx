@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import oceanPoster from '../../assets/swiftora-ocean-hero.webp';
+import roadPoster from '../../assets/swiftora-road-hero.webp';
 
 const slides = [
   { id: 'hero-sea', label: 'Ocean freight', src: '/hero-video-1.mp4' },
@@ -83,8 +84,10 @@ export function HeroCarousel({ sea, logistics }: { sea: ReactNode; logistics: Re
               className={isSea ? 'sea-hero-video' : 'logistics-hero-video'}
               aria-hidden="true"
               src={src}
-              poster={isSea ? oceanPoster.src : undefined}
-              preload={isSea ? 'auto' : 'metadata'}
+              poster={isSea ? oceanPoster.src : roadPoster.src}
+              // Keep the inactive slide out of the network until it is
+              // selected. The source videos are several megabytes each.
+              preload={slide === index ? 'metadata' : 'none'}
               autoPlay={slide === index}
               muted
               playsInline
