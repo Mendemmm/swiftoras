@@ -8,10 +8,12 @@ import { doc, getDoc } from 'firebase/firestore';
 import { firebaseAuth, firebaseDb } from '../lib/firebase';
 import { Brand } from './brand';
 import { Icon } from './icons';
+import { useToast } from './site-feedback';
 
 export function WorkspaceHeader() {
   const pathname = usePathname();
   const router = useRouter();
+  const { showToast } = useToast();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -28,6 +30,8 @@ export function WorkspaceHeader() {
     try {
       await signOut(firebaseAuth());
       router.replace('/auth/sign-in?notice=signed-out');
+    } catch {
+      showToast('Sign out could not be completed. Try again.', 'error');
     } finally {
       setBusy(false);
     }

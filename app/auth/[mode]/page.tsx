@@ -4,6 +4,7 @@ import { FormFeedback } from '../../ui/forms';
 import { Icon } from '../../ui/icons';
 import { SignOutSignal } from '../../ui/session-sync';
 import { Brand } from '../../ui/brand';
+import { NoticeToast } from '../../ui/notice-toast';
 import { isTrackingNumber } from '../../shipments/data';
 import { isFreightService } from '../../quotes/data';
 import { AuthForm, type AuthMode } from './auth-form';
@@ -28,6 +29,7 @@ export default async function AuthPage({ params, searchParams }: {
   const quote = mode === 'sign-in' && (requestedQuote === 'request' || isFreightService(requestedQuote)) ? requestedQuote : undefined;
   return (
     <section className="auth-screen auth-screen-clean min-h-svh" aria-labelledby="auth-title">
+      <NoticeToast notice={notice} />
       <div className="auth-clean-brand"><div className="auth-clean-lockup"><Brand /></div></div>
       <Link className="circle-button auth-clean-back" href={mode === 'sign-in' ? '/' : '/auth/sign-in'} aria-label={mode === 'sign-in' ? 'Back to welcome' : 'Back to sign in'}><Icon name="chevron" /></Link>
       <div className="auth-glass auth-clean-form">

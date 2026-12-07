@@ -53,6 +53,28 @@ h3 { font-weight: var(--weight-card-title); }
 .symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
 .icon { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.55; }
 
+.loading-dots { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 27px; height: 18px; color: var(--brand-orange); }
+.loading-dots > span:not(.sr-only) { display: block; width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: swiftora-dot-left 900ms ease-in-out infinite; }
+.loading-dots > span:nth-child(2) { animation-name: swiftora-dot-right; animation-delay: 90ms; }
+.site-page-loader { display: grid; min-height: 100svh; place-items: center; padding: 32px; background: var(--background); color: var(--brand-orange); }
+.site-page-loader .loading-dots { scale: 1.25; }
+.inline-loader { display: inline-flex; align-items: center; gap: 8px; }
+.navigation-loader { position: fixed; z-index: 3000; inset: 0; display: grid; place-items: center; background: rgb(8 20 39 / 20%); backdrop-filter: blur(3px); pointer-events: none; }
+.navigation-loader .loading-dots { width: 52px; height: 52px; border: 1px solid rgb(255 255 255 / 42%); border-radius: 50%; background: rgb(1 49 115 / 90%); color: var(--brand-orange); box-shadow: 0 12px 35px rgb(1 49 115 / 24%); }
+.toast-viewport { position: fixed; z-index: 3100; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); display: grid; width: min(390px, calc(100vw - 36px)); gap: 10px; pointer-events: none; }
+.site-toast { display: grid; grid-template-columns: 28px minmax(0, 1fr) 24px; align-items: center; gap: 10px; min-height: 54px; padding: 10px 11px; border: 1px solid rgb(255 255 255 / 13%); border-radius: 16px; background: rgb(22 22 22 / 95%); color: var(--text); box-shadow: 0 14px 34px rgb(0 0 0 / 28%); pointer-events: auto; animation: swiftora-toast-in 220ms ease-out both; }
+.site-toast p { margin: 0; font-size: 13px; line-height: 18px; }
+.site-toast > button { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; color: var(--muted); font-size: 20px; line-height: 1; }
+.site-toast > button:hover { background: rgb(255 255 255 / 10%); color: var(--text); }
+.site-toast-mark { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: var(--brand-orange); color: var(--ink); font-size: 14px; font-weight: 800; }
+.site-toast-success { border-color: rgb(121 208 117 / 38%); }
+.site-toast-success .site-toast-mark { background: #8be28a; }
+.site-toast-error { border-color: rgb(255 119 97 / 48%); }
+.site-toast-error .site-toast-mark { background: #ff7761; }
+@keyframes swiftora-dot-left { 0%, 100% { translate: 3px 0; scale: .82; opacity: .55; } 50% { translate: -3px 0; scale: 1.08; opacity: 1; } }
+@keyframes swiftora-dot-right { 0%, 100% { translate: -3px 0; scale: .82; opacity: .55; } 50% { translate: 3px 0; scale: 1.08; opacity: 1; } }
+@keyframes swiftora-toast-in { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+
 .gutter {
   padding-left: max(var(--gutter), env(safe-area-inset-left));
   padding-right: max(var(--gutter), env(safe-area-inset-right));

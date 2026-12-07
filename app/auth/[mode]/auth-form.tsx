@@ -13,6 +13,7 @@ import {
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { firebaseAuth, firebaseDb } from '../../lib/firebase';
 import { FormFeedback, InputField } from '../../ui/forms';
+import { useToast } from '../../ui/site-feedback';
 
 export type AuthMode = 'sign-in' | 'sign-up' | 'forgot-password' | 'reset-password';
 
@@ -32,6 +33,7 @@ function PasswordField({ mode, value, onChange }: { mode: AuthMode; value: strin
 
 export function AuthForm({ mode, submit, tracking, quote }: { mode: AuthMode; submit: string; tracking?: string; quote?: string }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -59,6 +61,7 @@ export function AuthForm({ mode, submit, tracking, quote }: { mode: AuthMode; su
       } else if (mode === 'forgot-password') {
         await sendPasswordResetEmail(auth, email.trim(), { url: `${window.location.origin}/auth/reset-password` });
         setMessage('If an account exists for that email, a password reset link is on its way.');
+        showToast('Password reset instructions sent.', 'success');
       } else {
         const code = new URLSearchParams(window.location.search).get('oobCode');
         if (!code) throw new Error('This reset link is invalid or expired.');
@@ -68,7 +71,9 @@ export function AuthForm({ mode, submit, tracking, quote }: { mode: AuthMode; su
       }
     } catch (reason) {
       const code = reason instanceof Error ? reason.message : '';
-      setError(code.includes('auth/invalid-credential') || code.includes('auth/invalid-email') ? 'Email or password is incorrect.' : code.includes('auth/email-already-in-use') ? 'An account already exists with this email.' : code.includes('auth/weak-password') ? 'Use a stronger password with at least 6 characters.' : code || 'The request could not be completed. Try again.');
+      const message = code.includes('auth/invalid-credential') || code.includes('auth/invalid-email') ? 'Email or password is incorrect.' : code.includes('auth/email-already-in-use') ? 'An account already exists with this email.' : code.includes('auth/weak-password') ? 'Use a stronger password with at least 6 characters.' : code || 'The request could not be completed. Try again.';
+      setError(message);
+      showToast(message, 'error');
     } finally {
       setPending(false);
     }

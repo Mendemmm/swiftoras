@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
+import { Suspense } from 'react';
 import type { ReactNode } from 'react';
 import { IconDefinitions } from './ui/icons';
 import { SessionSync } from './ui/session-sync';
+import { NavigationFeedback, ToastProvider } from './ui/site-feedback';
 import { brandName } from './lib/brand';
 import logo from '../assets/Logo.png';
 import './globals.css';
@@ -23,7 +25,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <IconDefinitions />
         <SessionSync />
-        <main className="site-app min-h-svh w-full" aria-label={brandName}>{children}</main>
+        <ToastProvider>
+          <Suspense fallback={null}><NavigationFeedback /></Suspense>
+          <main className="site-app min-h-svh w-full" aria-label={brandName}>{children}</main>
+        </ToastProvider>
       </body>
     </html>
   );
