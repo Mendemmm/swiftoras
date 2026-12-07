@@ -1,0 +1,117 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Shipment documents are owned by customer_id. Staff can create and
+    // update operational records; customers can create only their own Packed
+    // shipment and its initial event. The application stores core fields plus
+    // optional sender, recipient, item, freight, and attachment metadata.
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isStaff() {
+      // A newly authenticated customer may briefly have no profile document.
+      // Treat that state as non-staff instead of letting the profile lookup
+      // make an otherwise valid customer-owned create fail closed.
+      return signedIn()
+        && exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'staff';
+    }
+
+    function validCustomerShipmentCreate() {
+      return signedIn()
+        && request.resource.data.keys().hasAll(['tracking_number', 'customer_id', 'created_by', 'request_id', 'origin', 'destination', 'description', 'estimated_delivery', 'status', 'created_at', 'updated_at'])
+        && request.resource.data.keys().hasOnly(['tracking_number', 'customer_id', 'created_by', 'request_id', 'origin', 'destination', 'description', 'estimated_delivery', 'status', 'created_at', 'updated_at', 'freight_type', 'destination_mode', 'sender', 'recipient', 'items', 'declared_value', 'weight_kg', 'distance_km', 'estimated_cost', 'attachments'])
+        && request.resource.data.customer_id == request.auth.uid
+        && request.resource.data.created_by == request.auth.uid
+        && request.resource.data.tracking_number is string
+        && request.resource.data.tracking_number.size() >= 12
+        && request.resource.data.tracking_number.size() <= 23
+        && request.resource.data.request_id is string
+        && request.resource.data.request_id.size() > 0
+        && request.resource.data.request_id.size() <= 100
+        && request.resource.data.origin is string
+        && request.resource.data.origin.size() > 0
+        && request.resource.data.origin.size() <= 200
+        && request.resource.data.destination is string
+        && request.resource.data.destination.size() > 0
+        && request.resource.data.destination.size() <= 200
+        && request.resource.data.description is string
+        && request.resource.data.description.size() > 0
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.estimated_delivery is string
+        && request.resource.data.estimated_delivery.size() == 10
+        && request.resource.data.status == 'Packed'
+        && request.resource.data.created_at is string
+        && request.resource.data.created_at.size() <= 40
+        && ((request.resource.data.updated_at is timestamp) || (request.resource.data.updated_at is string && request.resource.data.updated_at.size() <= 40));
+    }
+
+    function validCustomerInitialEvent(trackingNumber, eventId) {
+      return signedIn()
+        && eventId == trackingNumber + '-packed'
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.customer_id == request.auth.uid
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.created_by == request.auth.uid
+        && request.resource.data.keys().hasAll(['status', 'occurred_at', 'recorded_by'])
+        && request.resource.data.keys().hasOnly(['status', 'occurred_at', 'location', 'note', 'recorded_by', 'latitude', 'longitude'])
+        && request.resource.data.status == 'Packed'
+        && request.resource.data.occurred_at is string
+        && request.resource.data.occurred_at.size() <= 40
+        && request.resource.data.recorded_by == request.auth.uid
+        && (!('location' in request.resource.data) || request.resource.data.location == null || (request.resource.data.location is string && request.resource.data.location.size() <= 120))
+        && (!('note' in request.resource.data) || request.resource.data.note == null || (request.resource.data.note is string && request.resource.data.note.size() <= 500))
+        && (!('latitude' in request.resource.data) || request.resource.data.latitude == null || (request.resource.data.latitude is number && request.resource.data.latitude >= -90 && request.resource.data.latitude <= 90))
+        && (!('longitude' in request.resource.data) || request.resource.data.longitude == null || (request.resource.data.longitude is number && request.resource.data.longitude >= -180 && request.resource.data.longitude <= 180));
+    }
+
+    function validLocationCreate() {
+      return signedIn()
+        && isStaff()
+        && request.resource.data.keys().hasAll(['status', 'latitude', 'longitude', 'recorded_at', 'recorded_by', 'source'])
+        && request.resource.data.keys().hasOnly(['status', 'latitude', 'longitude', 'accuracy', 'heading', 'speed', 'recorded_at', 'recorded_by', 'source'])
+        && request.resource.data.status in ['Packed', 'Shipped', 'In Transit', 'Delivered']
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180
+        && (!('accuracy' in request.resource.data) || request.resource.data.accuracy == null || (request.resource.data.accuracy is number && request.resource.data.accuracy >= 0 && request.resource.data.accuracy <= 10000))
+        && (!('heading' in request.resource.data) || request.resource.data.heading == null || (request.resource.data.heading is number && request.resource.data.heading >= 0 && request.resource.data.heading <= 360))
+        && (!('speed' in request.resource.data) || request.resource.data.speed == null || (request.resource.data.speed is number && request.resource.data.speed >= 0 && request.resource.data.speed <= 1000))
+        && request.resource.data.recorded_at is string
+        && request.resource.data.recorded_at.size() <= 40
+        && request.resource.data.recorded_by == request.auth.uid
+        && request.resource.data.source == 'browser';
+    }
+
+    match /profiles/{userId} {
+      allow create: if signedIn() && request.auth.uid == userId && request.resource.data.role == 'customer';
+      allow read: if signedIn() && (request.auth.uid == userId || isStaff());
+      allow update: if signedIn() && request.auth.uid == userId && request.resource.data.role == resource.data.role;
+    }
+
+    match /shipments/{trackingNumber} {
+      allow read: if signedIn() && (isStaff() || resource.data.customer_id == request.auth.uid);
+      allow create: if validCustomerShipmentCreate() || isStaff();
+      allow update, delete: if isStaff();
+
+      match /events/{eventId} {
+        allow read: if signedIn() && (isStaff() || get(/databases/$(database)/documents/shipments/$(trackingNumber)).data.customer_id == request.auth.uid);
+        allow create: if validCustomerInitialEvent(trackingNumber, eventId) || isStaff();
+        allow update, delete: if isStaff();
+      }
+
+      match /locations/{locationId} {
+        allow read: if signedIn() && (isStaff() || get(/databases/$(database)/documents/shipments/$(trackingNumber)).data.customer_id == request.auth.uid);
+        allow create: if validLocationCreate();
+        allow update, delete: if false;
+      }
+    }
+
+    match /counters/{counterId} {
+      allow read, write: if isStaff() && counterId == 'tracking';
+    }
+  }
+}

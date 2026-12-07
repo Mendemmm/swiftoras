@@ -1,0 +1,2 @@
+-- Ogex starts with an empty database. The development verification script creates
+-- its own accounts and shipments against an explicitly local test instance.
