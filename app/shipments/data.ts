@@ -1,5 +1,14 @@
 export const statuses = ['Packed', 'Shipped', 'In Transit', 'Delivered'] as const;
 export type ShipmentStatus = (typeof statuses)[number];
+export type ShipmentCoordinates = { latitude: number; longitude: number };
+export type FreightType = 'Air Freight' | 'Ocean Freight' | 'Land Freight' | 'Choose for Me';
+export type ShipmentContact = {
+  first_name?: string;
+  last_name?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+};
 
 export type ShipmentSummary = {
   id: string;
@@ -9,6 +18,11 @@ export type ShipmentSummary = {
   status: ShipmentStatus;
   estimated_delivery: string;
   created_at: string;
+  freight_type?: FreightType | string | null;
+  sender?: ShipmentContact | null;
+  recipient?: ShipmentContact | null;
+  origin_coordinates?: ShipmentCoordinates | null;
+  destination_coordinates?: ShipmentCoordinates | null;
   description?: string;
   latest_update?: {
     status: ShipmentStatus;

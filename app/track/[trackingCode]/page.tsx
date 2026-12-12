@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { useParams } from 'next/navigation';
 import { firebaseDb } from '../../lib/firebase';
 import { PageLoader } from '../../ui/loading-dots';
 import { isTrackingNumber, type Shipment, type TrackingEvent, type TrackingPoint } from '../../shipments/data';
 import { Tracking } from '../../shipments/[id]/tracking';
+import { useToast } from '../../ui/site-feedback';
 
 export default function PublicTrackingPage() {
   const params = useParams<{ trackingCode: string }>();
@@ -18,11 +19,22 @@ export default function PublicTrackingPage() {
   const [locations, setLocations] = useState<TrackingPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const { showToast } = useToast();
+  const notifiedError = useRef('');
+
+  const notifyError = (message: string) => {
+    const key = `${trackingCode}:${message}`;
+    if (notifiedError.current === key) return;
+    notifiedError.current = key;
+    showToast(message, 'error');
+  };
 
   useEffect(() => {
     if (!isTrackingNumber(trackingCode)) {
       setLoading(false);
-      setError('Enter a valid Swiftora tracking number.');
+      const message = 'Enter a valid Swiftora tracking number, such as SFT-2026-000001.';
+      setError(message);
+      notifyError(message);
       return;
     }
     setLoading(true);
@@ -33,14 +45,16 @@ export default function PublicTrackingPage() {
       snapshot => {
         if (!snapshot.exists()) {
           setShipment(null);
-          setError('This shipment is not available for public tracking.');
+          const message = 'No shipment was found for that tracking number.';
+          setError(message);
+          notifyError(message);
         } else {
           setShipment({ id: snapshot.id, ...snapshot.data() } as Shipment);
           setError('');
         }
         setLoading(false);
       },
-      () => { setLoading(false); setError('This shipment could not be loaded. Check the tracking code and try again.'); },
+      () => { const message = 'This shipment could not be loaded. Check the tracking code and try again.'; setLoading(false); setError(message); notifyError(message); },
     );
     const stopEvents = onSnapshot(
       collection(db, 'public_shipments', trackingCode, 'events'),
@@ -53,7 +67,7 @@ export default function PublicTrackingPage() {
       () => setLocations([]),
     );
     return () => { stopShipment(); stopEvents(); stopLocations(); };
-  }, [trackingCode]);
+  }, [showToast, trackingCode]);
 
   if (loading) return <PageLoader label="Loading public tracking" />;
   if (error || !shipment) {

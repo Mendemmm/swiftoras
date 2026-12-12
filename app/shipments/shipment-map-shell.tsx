@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { usePathname } from 'next/navigation';
 import { firebaseAuth, firebaseDb } from '../lib/firebase';
 import { Icon } from '../ui/icons';
 import { ShipmentSearch } from './search';
-import { GoogleMapSurface, type MapPadding, type UserPosition } from './google-tracking-map';
+import { GoogleMapSurface, type MapPadding, type RouteEndpoints, type UserPosition } from './google-tracking-map';
 import type { TrackingEvent, TrackingPoint } from './data';
 
 type SheetPosition = 'collapsed' | 'half' | 'expanded';
@@ -29,6 +29,7 @@ export function ShipmentMapShell({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState('');
   const [points, setPoints] = useState<TrackingPoint[]>([]);
   const [eventPoints, setEventPoints] = useState<TrackingPoint[]>([]);
+  const [routeEndpoints, setRouteEndpoints] = useState<RouteEndpoints | null>(null);
   const [userPosition, setUserPosition] = useState<UserPosition | null>(null);
   const [mapPadding, setMapPadding] = useState<MapPadding>({ top: 64, right: 48, bottom: 64, left: 438 });
   const [sheetPosition, setSheetPosition] = useState<SheetPosition>('half');
@@ -65,11 +66,31 @@ export function ShipmentMapShell({ children }: { children: ReactNode }) {
     setSheetPosition('half');
     setPoints([]);
     setEventPoints([]);
+    setRouteEndpoints(null);
     if (typeof window !== 'undefined') {
       setSearchQuery(new URLSearchParams(window.location.search).get('q')?.trim() ?? '');
     }
     if (!tracking || !userId) return;
     const collectionRoot = publicTracking ? 'public_shipments' : 'shipments';
+    const stopShipment = onSnapshot(
+      doc(firebaseDb(), collectionRoot, tracking),
+      snapshot => {
+        const data = snapshot.data();
+        const origin = data?.origin_coordinates;
+        const destination = data?.destination_coordinates;
+        setRouteEndpoints({
+          origin: origin && Number.isFinite(Number(origin.latitude)) && Number.isFinite(Number(origin.longitude))
+            ? { latitude: Number(origin.latitude), longitude: Number(origin.longitude) }
+            : null,
+          destination: destination && Number.isFinite(Number(destination.latitude)) && Number.isFinite(Number(destination.longitude))
+            ? { latitude: Number(destination.latitude), longitude: Number(destination.longitude) }
+            : null,
+          freightType: typeof data?.freight_type === 'string' ? data.freight_type : null,
+          status: typeof data?.status === 'string' ? data.status : null,
+        });
+      },
+      () => setRouteEndpoints(null),
+    );
     const stopLocations = onSnapshot(
       query(collection(firebaseDb(), collectionRoot, tracking, 'locations'), orderBy('recorded_at', 'asc'), limit(300)),
       snapshot => setPoints(snapshot.docs.map(item => ({ ...item.data() } as TrackingPoint)).filter(item => Number.isFinite(item.latitude) && Number.isFinite(item.longitude) && typeof item.recorded_at === 'string')),
@@ -86,7 +107,7 @@ export function ShipmentMapShell({ children }: { children: ReactNode }) {
           : [])),
       () => setEventPoints([]),
     );
-    return () => { stopLocations(); stopEvents(); };
+    return () => { stopShipment(); stopLocations(); stopEvents(); };
   }, [publicTracking, tracking, userId]);
 
   useEffect(() => {
@@ -124,7 +145,7 @@ export function ShipmentMapShell({ children }: { children: ReactNode }) {
 
   return (
     <div className={`shipment-map-shell shipment-map-shell-${view}${publicTracking ? ' shipment-map-shell-public' : ''}`} data-sheet-position={sheetPosition}>
-      <GoogleMapSurface points={points.length ? points : eventPoints} routeKey={tracking} recenterKey={recenterKey} mapPadding={mapPadding} userPosition={userPosition} />
+      <GoogleMapSurface points={points.length ? points : eventPoints} routeKey={tracking} recenterKey={recenterKey} mapPadding={mapPadding} userPosition={userPosition} routeEndpoints={routeEndpoints} />
       <div className="shipment-map-top-controls">
         {tracking ? <div className="shipment-map-selection"><Link className="shipment-map-back" href={publicTracking ? '/track' : '/shipments'} aria-label={publicTracking ? 'Track another shipment' : 'Back to shipments'}><Icon name="chevron" /></Link><div><span>{publicTracking ? 'Public tracking' : 'Tracking shipment'}</span><strong>{tracking}</strong></div></div> : isHome ? <ShipmentSearch key={searchQuery} query={searchQuery} /> : <div className="shipment-map-selection"><div><span>Swiftora operations</span><strong>Shipping orders</strong></div></div>}
       </div>

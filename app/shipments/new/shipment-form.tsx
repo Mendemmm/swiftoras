@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { collection, doc, getDocs, query, runTransaction, where, writeBatch } from 'firebase/firestore';
 import { firebaseDb } from '../../lib/firebase';
-import { FormFeedback, InputField, TextField } from '../../ui/forms';
+import { FormFeedback, InputField } from '../../ui/forms';
+import { AddressSearch } from '../../ui/address-search';
 import { isSwiftoraTrackingNumber, publicPackageDescription, publicPlaceLabel, randomSwiftoraTrackingNumber, shipmentUrl } from '../data';
 
 type Item = { id: number; quantity: string; description: string; value: string };
 type CustomerOption = { id: string; email: string; full_name: string };
+type Coordinates = { latitude: number; longitude: number };
 
 const newItem = (id: number): Item => ({ id, quantity: '1', description: '', value: '' });
 
@@ -22,11 +24,13 @@ export function ShipmentForm({ requestId, staffId, staff }: { requestId: string;
   const [senderPhone, setSenderPhone] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
   const [senderAddress, setSenderAddress] = useState('');
+  const [senderCoordinates, setSenderCoordinates] = useState<Coordinates | null>(null);
   const [recipientFirstName, setRecipientFirstName] = useState('');
   const [recipientLastName, setRecipientLastName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
   const [recipientEmail, setRecipientEmail] = useState('');
   const [recipientAddress, setRecipientAddress] = useState('');
+  const [recipientCoordinates, setRecipientCoordinates] = useState<Coordinates | null>(null);
   const [items, setItems] = useState<Item[]>([newItem(1)]);
   const [trackingNumber, setTrackingNumber] = useState('');
   const [estimate, setEstimate] = useState('');
@@ -139,6 +143,8 @@ export function ShipmentForm({ requestId, staffId, staff }: { requestId: string;
               destination: recipientAddress.trim(),
               public_origin: destinationMode === 'pickup' ? 'Yaba, Lagos' : publicPlaceLabel(senderAddress, 'Origin'),
               public_destination: publicPlaceLabel(recipientAddress, 'Destination'),
+              origin_coordinates: senderCoordinates,
+              destination_coordinates: recipientCoordinates,
               public_description: publicPackageDescription(cleanItems.map(item => `${item.quantity} × ${item.description.trim()}`).join('; ')),
               description,
               estimated_delivery: estimate,
@@ -164,10 +170,13 @@ export function ShipmentForm({ requestId, staffId, staff }: { requestId: string;
             origin: shipment.public_origin,
             destination: shipment.public_destination,
             description: shipment.public_description,
+            freight_type: shipment.freight_type,
             estimated_delivery: shipment.estimated_delivery,
             status: shipment.status,
             created_at: shipment.created_at,
             updated_at: shipment.updated_at,
+            origin_coordinates: shipment.origin_coordinates,
+            destination_coordinates: shipment.destination_coordinates,
           };
           const publicEvent = {
             status: initialEvent.status,
@@ -222,8 +231,8 @@ export function ShipmentForm({ requestId, staffId, staff }: { requestId: string;
           <p className="create-form-warning">Please complete all fields</p>
           <fieldset className="freight-choice"><legend className="sr-only">Freight type</legend>{['Air Freight', 'Ocean Freight', 'Land Freight', 'Choose for Me'].map(type => <label key={type}><input type="radio" name="freight" value={type} checked={freightType === type} onChange={event => setFreightType(event.target.value)} />{type}</label>)}</fieldset>
           <fieldset className="create-form-section"><legend>Destination</legend><div className="destination-choice"><label><input type="radio" name="destination-mode" checked={destinationMode === 'pickup'} onChange={() => setDestinationMode('pickup')} />Pickup (Yaba, Lagos Office)</label><label><input type="radio" name="destination-mode" checked={destinationMode === 'delivery'} onChange={() => setDestinationMode('delivery')} />Deliver to… <small>(additional fee applies)</small></label></div></fieldset>
-          <fieldset className="create-form-section"><legend>Sender</legend><div className="details-grid three"><InputField label="First Name" name="sender-first-name" value={senderFirstName} onChange={event => setSenderFirstName(event.target.value)} required /><InputField label="Last Name" name="sender-last-name" value={senderLastName} onChange={event => setSenderLastName(event.target.value)} required /><InputField label="Phone" name="sender-phone" type="tel" value={senderPhone} onChange={event => setSenderPhone(event.target.value)} required /></div><div className="details-grid two"><InputField label="Email" name="sender-email" type="email" value={senderEmail} onChange={event => setSenderEmail(event.target.value)} required /><TextField label="Full Address" name="sender-address" value={senderAddress} onChange={event => setSenderAddress(event.target.value)} required rows={1} /></div></fieldset>
-          <fieldset className="create-form-section"><legend>Recipient</legend><div className="details-grid three"><InputField label="First Name" name="recipient-first-name" value={recipientFirstName} onChange={event => setRecipientFirstName(event.target.value)} required /><InputField label="Last Name" name="recipient-last-name" value={recipientLastName} onChange={event => setRecipientLastName(event.target.value)} required /><InputField label="Phone" name="recipient-phone" type="tel" value={recipientPhone} onChange={event => setRecipientPhone(event.target.value)} required /></div><div className="details-grid two"><TextField label="Address" name="recipient-address" value={recipientAddress} onChange={event => setRecipientAddress(event.target.value)} required rows={1} /><InputField label="Email" name="recipient-email" type="email" value={recipientEmail} onChange={event => setRecipientEmail(event.target.value)} required /></div></fieldset>
+          <fieldset className="create-form-section"><legend>Sender</legend><div className="details-grid three"><InputField label="First Name" name="sender-first-name" value={senderFirstName} onChange={event => setSenderFirstName(event.target.value)} required /><InputField label="Last Name" name="sender-last-name" value={senderLastName} onChange={event => setSenderLastName(event.target.value)} required /><InputField label="Phone" name="sender-phone" type="tel" value={senderPhone} onChange={event => setSenderPhone(event.target.value)} required /></div><div className="details-grid two"><InputField label="Email" name="sender-email" type="email" value={senderEmail} onChange={event => setSenderEmail(event.target.value)} required /><AddressSearch label="Full Address" name="sender-address" value={senderAddress} onChange={setSenderAddress} onSelect={setSenderCoordinates} placeholder="Search pickup address" required /></div></fieldset>
+          <fieldset className="create-form-section"><legend>Recipient</legend><div className="details-grid three"><InputField label="First Name" name="recipient-first-name" value={recipientFirstName} onChange={event => setRecipientFirstName(event.target.value)} required /><InputField label="Last Name" name="recipient-last-name" value={recipientLastName} onChange={event => setRecipientLastName(event.target.value)} required /><InputField label="Phone" name="recipient-phone" type="tel" value={recipientPhone} onChange={event => setRecipientPhone(event.target.value)} required /></div><div className="details-grid two"><AddressSearch label="Address" name="recipient-address" value={recipientAddress} onChange={setRecipientAddress} onSelect={setRecipientCoordinates} placeholder="Search delivery address" required /><InputField label="Email" name="recipient-email" type="email" value={recipientEmail} onChange={event => setRecipientEmail(event.target.value)} required /></div></fieldset>
         </div>
         <aside className="shipment-form-side">
           <section className="package-panel">

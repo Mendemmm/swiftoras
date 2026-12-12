@@ -12,6 +12,11 @@ function EventTime({ value }: { value: string }) {
   return <time dateTime={value}>{formatDate(value)} · {formatTime(value)}</time>;
 }
 
+function contactName(contact: Shipment['sender']) {
+  const name = [contact?.first_name, contact?.last_name].filter(Boolean).join(' ').trim();
+  return name || 'Not provided';
+}
+
 export function Tracking({ shipment, events, locations, staff, publicView = false }: { shipment: Shipment; events: TrackingEvent[]; locations: TrackingPoint[]; staff: boolean; publicView?: boolean }) {
   const latest = events.at(-1);
   const next = nextStatus(shipment.status);
@@ -49,6 +54,8 @@ export function Tracking({ shipment, events, locations, staff, publicView = fals
         <dl className="fields tracking-fields grid grid-cols-2 gap-x-4">
           <Field label="From">{shipment.origin}</Field>
           <Field label="To">{shipment.destination}</Field>
+          <Field label="Sender">{contactName(shipment.sender)}</Field>
+          <Field label="Recipient">{contactName(shipment.recipient)}</Field>
           <Field label="Placed on"><time dateTime={shipment.created_at}>{formatDate(shipment.created_at)}</time></Field>
           <Field label="Estimated Date"><time dateTime={shipment.estimated_delivery}>{formatDate(shipment.estimated_delivery)}</time></Field>
           <div className="col-span-2"><dt>Package description</dt><dd>{shipment.description}</dd></div>

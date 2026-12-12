@@ -10,8 +10,14 @@ import type { Profile } from '../lib/session';
 import { dashboardUrl, formatDate, formatTime, shipmentUrl, statuses, type ShipmentSummary } from './data';
 import { FleetMap } from './fleet-map';
 import { ShipmentSearch } from './search';
+import { ShipmentStatusControl } from './status-control';
 
 type DashboardFilter = 'all' | 'active' | 'Delivered' | 'Packed';
+
+function contactName(contact: ShipmentSummary['sender']) {
+  const name = [contact?.first_name, contact?.last_name].filter(Boolean).join(' ').trim();
+  return name || 'Not provided';
+}
 
 function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
   const position = statuses.indexOf(shipment.status);
@@ -23,6 +29,8 @@ function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
       <dl className="fields grid grid-cols-2 gap-x-4">
         <Field label="From">{shipment.origin}</Field>
         <Field label="To">{shipment.destination}</Field>
+        <Field label="Sender">{contactName(shipment.sender)}</Field>
+        <Field label="Recipient">{contactName(shipment.recipient)}</Field>
         <Field label="Placed on"><time dateTime={shipment.created_at}>{formatDate(shipment.created_at)}</time></Field>
         <Field label="Estimated Date"><time dateTime={shipment.estimated_delivery}>{formatDate(shipment.estimated_delivery)}</time></Field>
       </dl>
@@ -38,8 +46,9 @@ function ShipmentCard({ shipment }: { shipment: ShipmentSummary }) {
   );
 }
 
-export function Dashboard({ profile, shipments, query, page, hasNext }: {
+export function Dashboard({ profile, shipments, query, page, hasNext, onShipmentUpdated }: {
   profile: Profile; shipments: ShipmentSummary[]; query: string; page: number; hasNext: boolean;
+  onShipmentUpdated?: (tracking: string, status: ShipmentSummary['status']) => void;
 }) {
   const staff = profile.role === 'staff';
   const displayName = profile.full_name?.trim() || profile.email?.split('@')[0] || 'Swiftora customer';
@@ -55,7 +64,7 @@ export function Dashboard({ profile, shipments, query, page, hasNext }: {
   const packed = shipments.filter(item => item.status === 'Packed');
   const searchValue = query.toLowerCase();
   const visibleShipments = shipments.filter(item => {
-    const matchesSearch = !searchValue || [item.tracking_number, item.origin, item.destination, item.status, item.latest_update?.location ?? '', item.latest_update?.note ?? ''].some(field => field.toLowerCase().includes(searchValue));
+    const matchesSearch = !searchValue || [item.tracking_number, item.origin, item.destination, item.status, contactName(item.sender), contactName(item.recipient), item.latest_update?.location ?? '', item.latest_update?.note ?? ''].some(field => field.toLowerCase().includes(searchValue));
     const matchesStatus = statusFilter === 'all'
       ? true
       : statusFilter === 'active'
@@ -97,7 +106,12 @@ export function Dashboard({ profile, shipments, query, page, hasNext }: {
       <ShipmentSearch key={query} query={query} />
       {visibleShipments.length ? (
         <div className="shipment-grid mt-[18px] grid gap-[16px]">
-          {visibleShipments.map(shipment => <ShipmentCard key={shipment.id} shipment={shipment} />)}
+          {visibleShipments.map(shipment => (
+            <div className="shipment-card-wrap" key={shipment.id}>
+              <ShipmentCard shipment={shipment} />
+              {staff && <ShipmentStatusControl tracking={shipment.tracking_number} status={shipment.status} onSaved={status => onShipmentUpdated?.(shipment.tracking_number, status)} />}
+            </div>
+          ))}
         </div>
       ) : (
         <p className="dashboard-state" role="status">

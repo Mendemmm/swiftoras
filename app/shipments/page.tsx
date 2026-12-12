@@ -121,5 +121,12 @@ export default function ShipmentsPage() {
 
   if (loadError) return <section className="dashboard gutter min-h-svh"><p className="dashboard-state" role="alert">{loadError}</p><button className="secondary-button" type="button" onClick={() => window.location.reload()}>Try again</button></section>;
   if (authChecking || (loading && !authTimedOut) || !profile) return <section className="dashboard gutter min-h-svh"><p className="dashboard-state" role="status">Loading shipments...</p></section>;
-  return <Dashboard profile={profile} shipments={shipments} query={queryText} page={1} hasNext={false} />;
+  return <Dashboard
+    profile={profile}
+    shipments={shipments}
+    query={queryText}
+    page={1}
+    hasNext={false}
+    onShipmentUpdated={(tracking, status) => setShipments(current => current.map(item => item.tracking_number === tracking ? { ...item, status } : item))}
+  />;
 }

@@ -140,6 +140,13 @@ h3 { font-weight: var(--weight-card-title); }
 .dashboard-state :is(a, button), .auth-links a { color: var(--brand-orange); text-decoration: underline; text-underline-offset: 3px; }
 .dashboard-state a { display: table; margin-top: 8px; }
 .shipment-card { display: block; padding: 20px clamp(14px, 4.9vw, 19px); border-radius: 25px; background: var(--card); }
+.shipment-card-wrap { display: grid; gap: 8px; min-width: 0; }
+.shipment-status-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--divider); border-radius: 14px; background: var(--card); }
+.shipment-status-control span { display: block; color: var(--muted); font-size: 11px; line-height: 15px; }
+.shipment-status-control strong { display: block; margin-top: 2px; color: var(--brand-navy); font-size: 13px; font-weight: var(--weight-heading); }
+.shipment-status-control .secondary-button { min-height: 36px; padding-inline: 12px; border-radius: 9px; background: var(--brand-navy); color: #fff; font-size: 12px; }
+.shipment-status-control .field-error { grid-column: 1 / -1; margin: 0; }
+.shipment-status-complete { grid-template-columns: 1fr; }
 .shipment-card[data-highlight] { background: var(--brand-orange); color: var(--ink); }
 .shipment-heading h2 { min-width: 0; overflow-wrap: anywhere; font-size: clamp(17px, 5.13vw, 20px); line-height: 25px; font-weight: var(--weight-card-title); }
 .badge { display: inline-flex; flex: none; align-items: center; justify-content: center; min-height: 25px; border-radius: 999px; padding: 3px 9px; white-space: nowrap; background: #191919; color: var(--text); font-size: 12px; line-height: 16px; font-weight: var(--weight-control); }
@@ -176,6 +183,11 @@ h3 { font-weight: var(--weight-card-title); }
 .back { position: absolute; inset-inline-start: 0; }
 .back .icon, .standalone-back .icon { width: 20px; height: 20px; rotate: 180deg; }
 .tracking-card { padding: 15px 15px 25px; border-radius: 26px; background: var(--card); }
+.tracking-card .latest-update { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 14px; border-radius: 16px; background: var(--brand-navy); color: #fff; }
+.tracking-card .latest-update p, .tracking-card .latest-update time { color: #fff; font-weight: 750; }
+.tracking-card .latest-update p { font-size: 12px; letter-spacing: .03em; }
+.tracking-card .latest-update time { display: block; margin-top: 3px; font-size: 13px; line-height: 18px; }
+.tracking-card .latest-update .badge { background: var(--brand-orange); color: var(--ink); font-weight: 800; }
 .live-tracking-card { margin-top: 18px; scroll-margin-top: 16px; }
 .public-track-another { display: inline-flex; margin-top: 12px; }
 .live-tracking-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
@@ -219,6 +231,9 @@ h3 { font-weight: var(--weight-card-title); }
 .input-field input { min-height: 46px; }
 .input-field textarea { resize: vertical; }
 .input-field [aria-invalid="true"] { border-color: #f4a69a; }
+.address-search-field { position: relative; }
+.address-search-hint { color: var(--muted); font-size: 10px; line-height: 14px; }
+.pac-container { z-index: 1200 !important; border: 1px solid var(--divider); border-radius: 0 0 10px 10px; box-shadow: 0 10px 24px rgb(21 53 88 / 16%); font-family: inherit; }
 .field-error { color: #f4a69a; font-size: 13px; }
 .form-message { color: var(--brand-orange); font-size: 14px; }
 .form-screen > :is(.field-error, .form-message), .dashboard > .form-message { margin-top: 14px; }
@@ -1118,6 +1133,22 @@ h3 { font-weight: var(--weight-card-title); }
 /* Shared full-screen map workspace for dashboard, orders, and tracking. */
 .shipment-map-shell { position: relative; isolation: isolate; width: 100%; height: calc(100svh - 70px); min-height: 620px; overflow: hidden; background: #e9eef3; }
 .shipment-map-shell-public { height: 100svh; min-height: 620px; }
+.shipment-map-shell-public .shipment-map-panel { background: rgb(255 255 255 / 97%); color: #132746; }
+.shipment-map-shell-public .shipment-map-panel-content, .shipment-map-shell-public .tracking { background: #fff; color: #132746; }
+.shipment-map-shell-public .tracking-card { border: 1px solid #d9e1eb; background: #fff; color: #132746; box-shadow: 0 8px 22px rgb(21 53 88 / 7%); }
+.shipment-map-shell-public .tracking-card :is(h1, h2, h3, dd) { color: #132746; }
+.shipment-map-shell-public .tracking-card :is(dt, .order p, .latest-update p, .live-tracking-heading p, .live-tracking-source, .history-event time, .history-location) { color: #64748b; }
+.shipment-map-shell-public .tracking-card .badge { background: #edf2f7; color: #013173; }
+.shipment-map-shell-public .tracking-card .badge-transit { background: #fe7e03; color: #141414; }
+.shipment-map-shell-public .tracking-card .latest-update { background: #013173; color: #fff; }
+.shipment-map-shell-public .tracking-card .latest-update :is(p, time) { color: #fff; }
+.shipment-map-shell-public .tracking-card .latest-update .badge { background: #fe7e03; color: #141414; }
+.shipment-map-shell-public .tracking-card .history-event { border-color: #d9e1eb; }
+.shipment-map-shell-public .tracking-card .history-event::before { background: #94a3b8; }
+.shipment-map-shell-public .tracking-card .history-event[data-latest]::before { background: #fe7e03; }
+.shipment-map-shell-public .tracking-card .history-event[data-latest] h3 { color: #fe7e03; }
+.shipment-map-shell-public .tracking-card .outline-link { border-color: #013173; color: #013173; }
+.shipment-map-shell-public .public-track-another { border-color: #013173; color: #013173; }
 .google-map-surface { position: absolute; z-index: 0; inset: 0; min-height: 100%; width: 100%; background: #e9eef3; }
 .public-map-watermark { position: absolute; z-index: 1; inset: 0; overflow: hidden; background: rgb(255 255 255 / 64%); pointer-events: none; }
 .public-map-watermark svg { width: 100%; height: 100%; opacity: .78; }
