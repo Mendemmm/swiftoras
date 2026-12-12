@@ -177,6 +177,7 @@ h3 { font-weight: var(--weight-card-title); }
 .back .icon, .standalone-back .icon { width: 20px; height: 20px; rotate: 180deg; }
 .tracking-card { padding: 15px 15px 25px; border-radius: 26px; background: var(--card); }
 .live-tracking-card { margin-top: 18px; scroll-margin-top: 16px; }
+.public-track-another { display: inline-flex; margin-top: 12px; }
 .live-tracking-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .live-tracking-heading p { color: var(--muted); font-size: 13px; }
 .live-tracking-heading h2 { margin-top: 3px; font-size: 19px; line-height: 24px; }
@@ -719,9 +720,19 @@ h3 { font-weight: var(--weight-card-title); }
 .quote-requests p { margin-block: 4px; white-space: pre-wrap; }
 .quote-requests time { color: var(--muted); font-size: 13px; }
 .quote-requests a { display: inline-block; margin-inline-start: 12px; text-decoration: underline; color: var(--brand-orange); }
-.track-lookup { max-width: 680px; padding-block: 32px; }
-.track-lookup h1 { margin-top: 48px; }
+.track-lookup { position: relative; width: 100%; max-width: none; min-height: 100svh; overflow: hidden; padding: max(32px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); background: #fff; color: var(--brand-navy); }
+.track-lookup .public-map-watermark { z-index: 0; background: linear-gradient(90deg, rgb(255 255 255 / 90%), rgb(255 255 255 / 66%)), url('../assets/swiftora-network-globe.webp') center / cover no-repeat; }
+.track-lookup .public-map-watermark svg { opacity: .55; }
+.track-lookup-content { position: relative; z-index: 2; width: min(100%, 680px); margin-inline: auto; }
+.track-lookup .site-brand { width: 142px; }
+.track-lookup .site-brand img { filter: none; }
+.track-lookup h1 { margin-top: 48px; color: var(--brand-navy); }
 .track-lookup .public-tracking-form, .track-lookup .outline-link, .track-lookup .field-error { margin-top: 20px; }
+.track-lookup .public-tracking-form label { color: #52657d; }
+.track-lookup .tracking-form-controls input { border-color: #b7c8d9; background: rgb(255 255 255 / 90%); color: var(--brand-navy); box-shadow: 0 5px 18px rgb(1 49 115 / 6%); }
+.track-lookup .tracking-form-controls input::placeholder { color: #71859a; }
+.track-lookup .outline-link { color: var(--brand-navy); border-color: #9fb3c6; }
+.track-lookup .public-rate-calculator { margin-top: 26px; }
 .auth-tracking-note { margin-top: 11px; text-align: center; }
 .workspace-header { display: none; }
 .workspace-shell > :is(.dashboard, .tracking, .form-screen) { width: min(100%, 590px); margin-inline: auto; }
@@ -1106,7 +1117,28 @@ h3 { font-weight: var(--weight-card-title); }
 
 /* Shared full-screen map workspace for dashboard, orders, and tracking. */
 .shipment-map-shell { position: relative; isolation: isolate; width: 100%; height: calc(100svh - 70px); min-height: 620px; overflow: hidden; background: #e9eef3; }
+.shipment-map-shell-public { height: 100svh; min-height: 620px; }
 .google-map-surface { position: absolute; z-index: 0; inset: 0; min-height: 100%; width: 100%; background: #e9eef3; }
+.public-map-watermark { position: absolute; z-index: 1; inset: 0; overflow: hidden; background: rgb(255 255 255 / 64%); pointer-events: none; }
+.public-map-watermark svg { width: 100%; height: 100%; opacity: .78; }
+.public-map-aircraft { stroke: #fff; stroke-width: .8; stroke-linejoin: round; filter: drop-shadow(0 5px 6px rgb(1 49 115 / 28%)); opacity: .98; }
+.public-map-aircraft .plane-shadow { fill: rgb(1 49 115 / 24%); stroke: none; filter: blur(1px); }
+.public-map-aircraft .plane-body { fill: url('#swiftora-plane-body'); }
+.public-map-aircraft .plane-wing { fill: url('#swiftora-plane-wing'); }
+.public-map-aircraft .plane-tail { fill: #013173; }
+.public-map-aircraft .plane-window { fill: #456681; stroke: none; }
+.public-rate-calculator { display: grid; gap: 14px; margin-top: 18px; padding: 18px; border: 1px solid #d7e3ee; border-radius: 22px; background: rgb(255 255 255 / 94%); color: var(--brand-navy); box-shadow: 0 8px 22px rgb(1 49 115 / 7%); }
+.public-rate-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.public-rate-heading p { color: var(--brand-orange); font-size: 11px; font-weight: var(--weight-control); letter-spacing: .1em; text-transform: uppercase; }
+.public-rate-heading h2 { margin-top: 3px; font-size: 19px; line-height: 24px; }
+.public-rate-heading > span { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 50%; background: var(--brand-orange); color: var(--ink); font-size: 18px; font-weight: var(--weight-heading); }
+.public-rate-fields { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 9px; }
+.public-rate-fields label { display: grid; gap: 6px; color: #61758a; font-size: 12px; font-weight: var(--weight-control); }
+.public-rate-fields :is(input, select) { width: 100%; min-height: 41px; padding: 8px 10px; border: 1px solid #cbd9e5; border-radius: 11px; background: #fff; color: var(--brand-navy); font: inherit; font-size: 13px; outline: none; }
+.public-rate-fields :is(input, select):focus { border-color: var(--brand-orange); box-shadow: 0 0 0 3px rgb(254 126 3 / 15%); }
+.public-rate-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 13px; border-top: 1px solid #e1e8ef; color: #6b7e91; font-size: 12px; }
+.public-rate-result strong { color: var(--brand-navy); font-size: 17px; text-align: right; }
+.public-rate-calculator > small { color: #8293a3; font-size: 10px; line-height: 14px; }
 .google-map-surface-error { display: grid; place-content: center; gap: 7px; padding: 24px; color: var(--brand-navy); text-align: center; }
 .google-map-surface-error strong { font-size: 16px; }
 .google-map-surface-error span { max-width: 340px; color: #53647a; font-size: 13px; line-height: 19px; }
@@ -1254,6 +1286,7 @@ h3 { font-weight: var(--weight-card-title); }
   .package-panel h2, .upload-panel h2 { font-size: 15px; }
   .rate-calculator { border-radius: 17px; box-shadow: 0 7px 20px rgb(21 53 88 / 5%); }
   .rate-calculator-fields { grid-template-columns: 1fr; }
+  .public-rate-fields { grid-template-columns: 1fr; }
   .shipper-lookup { grid-template-columns: 1fr; gap: 8px; }
   .shipper-lookup .secondary-button { width: 100%; }
   .item-table-head, .item-row { grid-template-columns: 50px minmax(0, 1fr) 64px 18px; }

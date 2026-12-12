@@ -107,7 +107,7 @@ export default async function HomePage() {
       </section>
 
       <section className="home-track site-width" id="track" aria-labelledby="track-title">
-        <div><p className="section-label">Delivery tracking</p><h2 id="track-title">Track your delivery</h2><p>Enter your tracking number and sign in to see its latest status and delivery history.</p></div>
+        <div><p className="section-label">Delivery tracking</p><h2 id="track-title">Track your delivery</h2><p>Enter a valid tracking number to see the latest status, location, and delivery history.</p></div>
         <TrackingForm />
       </section>
 

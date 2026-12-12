@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { addDoc, collection } from 'firebase/firestore';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 import { firebaseAuth, firebaseDb } from '../../lib/firebase';
 import type { ShipmentStatus } from '../data';
 
@@ -61,7 +61,10 @@ export function LocationShare({ tracking, status }: { tracking: string; status: 
       const previous = lastSent.current;
       if (previous && now - previous.sentAt < minimumInterval && distanceInMeters(previous.latitude, previous.longitude, latitude, longitude) < minimumDistanceMeters) return;
       try {
-        await addDoc(collection(firebaseDb(), 'shipments', tracking, 'locations'), {
+        const db = firebaseDb();
+        const locationRef = doc(collection(db, 'shipments', tracking, 'locations'));
+        const publicLocationRef = doc(db, 'public_shipments', tracking, 'locations', locationRef.id);
+        const location = {
           status,
           latitude,
           longitude,
@@ -71,7 +74,20 @@ export function LocationShare({ tracking, status }: { tracking: string; status: 
           recorded_at: new Date(position.timestamp || now).toISOString(),
           recorded_by: user.uid,
           source: 'browser',
+        };
+        const batch = writeBatch(db);
+        batch.set(locationRef, location);
+        batch.set(publicLocationRef, {
+          status: location.status,
+          latitude: location.latitude,
+          longitude: location.longitude,
+          accuracy: location.accuracy,
+          heading: location.heading,
+          speed: location.speed,
+          recorded_at: location.recorded_at,
+          source: location.source,
         });
+        await batch.commit();
         lastSent.current = { latitude, longitude, sentAt: now };
         setPending(false);
         setSharing(true);

@@ -19,13 +19,114 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'staff';
     }
 
+    function validSwiftoraTrackingNumber(trackingNumber) {
+      return trackingNumber is string && trackingNumber.matches('^SFT-[0-9]{4}-[0-9]{6}$');
+    }
+
+    function validTrackingNumber(trackingNumber) {
+      return validSwiftoraTrackingNumber(trackingNumber) || (trackingNumber is string && trackingNumber.matches('^OGX-[0-9]{8,19}$'));
+    }
+
+    function validPublicShipmentPayload() {
+      return request.resource.data.keys().hasAll(['tracking_number', 'origin', 'destination', 'description', 'estimated_delivery', 'status', 'created_at', 'updated_at'])
+        && request.resource.data.keys().hasOnly(['tracking_number', 'origin', 'destination', 'description', 'estimated_delivery', 'status', 'created_at', 'updated_at'])
+        && validTrackingNumber(request.resource.data.tracking_number)
+        && request.resource.data.origin is string
+        && request.resource.data.origin.size() > 0
+        && request.resource.data.origin.size() <= 200
+        && request.resource.data.destination is string
+        && request.resource.data.destination.size() > 0
+        && request.resource.data.destination.size() <= 200
+        && request.resource.data.description is string
+        && request.resource.data.description.size() > 0
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.estimated_delivery is string
+        && request.resource.data.estimated_delivery.size() == 10
+        && request.resource.data.status in ['Packed', 'Shipped', 'In Transit', 'Delivered']
+        && request.resource.data.created_at is string
+        && request.resource.data.created_at.size() <= 40
+        && request.resource.data.updated_at is string
+        && request.resource.data.updated_at.size() <= 40;
+    }
+
+    function validPublicShipmentCreate(trackingNumber) {
+      return signedIn()
+        && validTrackingNumber(trackingNumber)
+        && validPublicShipmentPayload()
+        && request.resource.data.tracking_number == trackingNumber
+        && existsAfter(/databases/$(database)/documents/shipments/$(trackingNumber))
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.tracking_number == request.resource.data.tracking_number
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.public_origin == request.resource.data.origin
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.public_destination == request.resource.data.destination
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.public_description == request.resource.data.description
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.estimated_delivery == request.resource.data.estimated_delivery
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.status == request.resource.data.status
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.created_at == request.resource.data.created_at
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.updated_at == request.resource.data.updated_at
+        && (isStaff() || getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.customer_id == request.auth.uid);
+    }
+
+    function validPublicShipmentUpdate(trackingNumber) {
+      return signedIn()
+        && isStaff()
+        && validPublicShipmentPayload()
+        && request.resource.data.tracking_number == trackingNumber
+        && request.resource.data.tracking_number == resource.data.tracking_number
+        && request.resource.data.created_at == resource.data.created_at
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updated_at']);
+    }
+
+    function validPublicEventPayload() {
+      return request.resource.data.keys().hasAll(['status', 'occurred_at'])
+        && request.resource.data.keys().hasOnly(['status', 'occurred_at', 'location', 'note', 'latitude', 'longitude'])
+        && request.resource.data.status in ['Packed', 'Shipped', 'In Transit', 'Delivered']
+        && request.resource.data.occurred_at is string
+        && request.resource.data.occurred_at.size() <= 40
+        && (!('location' in request.resource.data) || request.resource.data.location == null || (request.resource.data.location is string && request.resource.data.location.size() <= 120))
+        && (!('note' in request.resource.data) || request.resource.data.note == null || (request.resource.data.note is string && request.resource.data.note.size() <= 500))
+        && (!('latitude' in request.resource.data) || request.resource.data.latitude == null || (request.resource.data.latitude is number && request.resource.data.latitude >= -90 && request.resource.data.latitude <= 90))
+        && (!('longitude' in request.resource.data) || request.resource.data.longitude == null || (request.resource.data.longitude is number && request.resource.data.longitude >= -180 && request.resource.data.longitude <= 180));
+    }
+
+    function validPublicEventCreate(trackingNumber, eventId) {
+      return signedIn()
+        && validTrackingNumber(trackingNumber)
+        && validPublicEventPayload()
+        && existsAfter(/databases/$(database)/documents/shipments/$(trackingNumber)/events/$(eventId))
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)/events/$(eventId)).data.status == request.resource.data.status
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)/events/$(eventId)).data.occurred_at == request.resource.data.occurred_at
+        && (isStaff() || getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)).data.customer_id == request.auth.uid);
+    }
+
+    function validPublicLocationCreate(trackingNumber, locationId) {
+      return signedIn()
+        && isStaff()
+        && request.resource.data.keys().hasAll(['status', 'latitude', 'longitude', 'recorded_at', 'source'])
+        && request.resource.data.keys().hasOnly(['status', 'latitude', 'longitude', 'accuracy', 'heading', 'speed', 'recorded_at', 'source'])
+        && request.resource.data.status in ['Packed', 'Shipped', 'In Transit', 'Delivered']
+        && request.resource.data.latitude is number
+        && request.resource.data.latitude >= -90
+        && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number
+        && request.resource.data.longitude >= -180
+        && request.resource.data.longitude <= 180
+        && request.resource.data.recorded_at is string
+        && request.resource.data.recorded_at.size() <= 40
+        && request.resource.data.source == 'browser'
+        && existsAfter(/databases/$(database)/documents/shipments/$(trackingNumber)/locations/$(locationId))
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)/locations/$(locationId)).data.latitude == request.resource.data.latitude
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)/locations/$(locationId)).data.longitude == request.resource.data.longitude
+        && getAfter(/databases/$(database)/documents/shipments/$(trackingNumber)/locations/$(locationId)).data.recorded_at == request.resource.data.recorded_at;
+    }
+
     function validCustomerShipmentCreate() {
       return signedIn()
         && request.resource.data.keys().hasAll(['tracking_number', 'customer_id', 'created_by', 'request_id', 'origin', 'destination', 'description', 'estimated_delivery', 'status', 'created_at', 'updated_at'])
-        && request.resource.data.keys().hasOnly(['tracking_number', 'customer_id', 'created_by', 'request_id', 'origin', 'destination', 'description', 'estimated_delivery', 'status', 'created_at', 'updated_at', 'freight_type', 'destination_mode', 'sender', 'recipient', 'items', 'declared_value', 'weight_kg', 'distance_km', 'estimated_cost', 'attachments'])
+        && request.resource.data.keys().hasOnly(['tracking_number', 'customer_id', 'created_by', 'request_id', 'origin', 'destination', 'public_origin', 'public_destination', 'public_description', 'description', 'estimated_delivery', 'status', 'created_at', 'updated_at', 'freight_type', 'destination_mode', 'sender', 'recipient', 'items', 'declared_value', 'weight_kg', 'distance_km', 'estimated_cost', 'attachments'])
         && request.resource.data.customer_id == request.auth.uid
         && request.resource.data.created_by == request.auth.uid
         && request.resource.data.tracking_number is string
+        && validSwiftoraTrackingNumber(request.resource.data.tracking_number)
         && request.resource.data.tracking_number.size() >= 12
         && request.resource.data.tracking_number.size() <= 23
         && request.resource.data.request_id is string
@@ -37,6 +138,15 @@ service cloud.firestore {
         && request.resource.data.destination is string
         && request.resource.data.destination.size() > 0
         && request.resource.data.destination.size() <= 200
+        && request.resource.data.public_origin is string
+        && request.resource.data.public_origin.size() > 0
+        && request.resource.data.public_origin.size() <= 200
+        && request.resource.data.public_destination is string
+        && request.resource.data.public_destination.size() > 0
+        && request.resource.data.public_destination.size() <= 200
+        && request.resource.data.public_description is string
+        && request.resource.data.public_description.size() > 0
+        && request.resource.data.public_description.size() <= 500
         && request.resource.data.description is string
         && request.resource.data.description.size() > 0
         && request.resource.data.description.size() <= 500
@@ -106,6 +216,29 @@ service cloud.firestore {
       match /locations/{locationId} {
         allow read: if signedIn() && (isStaff() || get(/databases/$(database)/documents/shipments/$(trackingNumber)).data.customer_id == request.auth.uid);
         allow create: if validLocationCreate();
+        allow update, delete: if false;
+      }
+    }
+
+    // Public tracking is intentionally denormalized. This collection contains
+    // only shipment progress fields; private sender, recipient, customer, and
+    // administrative fields remain under /shipments and are never public.
+    match /public_shipments/{trackingNumber} {
+      allow get: if validTrackingNumber(trackingNumber);
+      allow list: if false;
+      allow create: if validPublicShipmentCreate(trackingNumber);
+      allow update: if validPublicShipmentUpdate(trackingNumber);
+      allow delete: if false;
+
+      match /events/{eventId} {
+        allow read: if validTrackingNumber(trackingNumber) && exists(/databases/$(database)/documents/public_shipments/$(trackingNumber));
+        allow create: if validPublicEventCreate(trackingNumber, eventId);
+        allow update, delete: if false;
+      }
+
+      match /locations/{locationId} {
+        allow read: if validTrackingNumber(trackingNumber) && exists(/databases/$(database)/documents/public_shipments/$(trackingNumber));
+        allow create: if validPublicLocationCreate(trackingNumber, locationId);
         allow update, delete: if false;
       }
     }

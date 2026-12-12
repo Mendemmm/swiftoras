@@ -51,7 +51,29 @@ export function dashboardUrl(query: string, page = 1) {
   if (page > 1) params.set('page', String(page));
   return params.size ? `/shipments?${params}` : '/shipments';
 }
-export const isTrackingNumber = (value: string) => /^OGX-\d{8,19}$/.test(value);
+export const isSwiftoraTrackingNumber = (value: string) => /^SFT-\d{4}-\d{6}$/.test(value);
+export const isLegacyTrackingNumber = (value: string) => /^OGX-\d{8,19}$/.test(value);
+// Keep legacy waybills readable while all newly issued Swiftora waybills use
+// the current SFT-year-sequence format.
+export const isTrackingNumber = (value: string) => isSwiftoraTrackingNumber(value) || isLegacyTrackingNumber(value);
+export function randomSwiftoraTrackingNumber(year = new Date().getUTCFullYear()) {
+  return `SFT-${year}-${String(Math.floor(100000 + Math.random() * 900000))}`;
+}
+/**
+ * Public tracking needs a route label, not a customer's full street address.
+ * Prefer the last comma-delimited place without a number (city/region), and
+ * fall back to a generic label when an address does not contain a safe place.
+ */
+export function publicPlaceLabel(value: string, fallback: string) {
+  const parts = value.split(',').map(part => part.trim()).filter(Boolean);
+  const place = [...parts].reverse().find(part => /[a-z]/i.test(part) && !/\d/.test(part));
+  if (place) return place.slice(0, 200);
+  return parts.length > 1 ? parts.at(-1)!.replace(/\d+/g, '').trim().slice(0, 200) || fallback : fallback;
+}
+export function publicPackageDescription(value: string) {
+  const cleaned = value.replace(/\s*\(\s*\$[\d,.]+\s*\)/g, '').trim();
+  return cleaned.slice(0, 500) || 'Shipment';
+}
 export const nextStatus = (current: ShipmentStatus): ShipmentStatus | undefined => {
   const index = statuses.indexOf(current);
   return index >= 0 ? statuses[index + 1] : undefined;

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from '
 import { collection, doc, getDocs, query, runTransaction, where, writeBatch } from 'firebase/firestore';
 import { firebaseDb } from '../../lib/firebase';
 import { FormFeedback, InputField, TextField } from '../../ui/forms';
-import { isTrackingNumber, shipmentUrl } from '../data';
+import { isSwiftoraTrackingNumber, publicPackageDescription, publicPlaceLabel, randomSwiftoraTrackingNumber, shipmentUrl } from '../data';
 
 type Item = { id: number; quantity: string; description: string; value: string };
 type CustomerOption = { id: string; email: string; full_name: string };
@@ -103,7 +103,7 @@ export function ShipmentForm({ requestId, staffId, staff }: { requestId: string;
     if (!senderFirstName.trim() || !senderLastName.trim() || !senderPhone.trim() || !senderEmail.trim() || !senderAddress.trim()) { setError('Complete all sender details.'); return; }
     if (!recipientFirstName.trim() || !recipientLastName.trim() || !recipientPhone.trim() || !recipientEmail.trim() || !recipientAddress.trim()) { setError('Complete all recipient details.'); return; }
     if (!cleanItems.length || cleanItems.some(item => !item.quantity || Number(item.quantity) < 1 || !item.value || Number(item.value) < 0)) { setError('Add at least one item with a quantity, description, and value.'); return; }
-    if (requestedTracking && !isTrackingNumber(requestedTracking)) { setError('Tracking numbers must use the format OGX-10000001. Leave it blank to generate one.'); return; }
+    if (requestedTracking && (!staff || !isSwiftoraTrackingNumber(requestedTracking))) { setError('Staff-issued waybills must use the format SFT-2026-000001. Leave it blank to assign the next number.'); return; }
     const description = cleanItems.map(item => `${item.quantity} × ${item.description.trim()} ($${Number(item.value).toFixed(2)})`).join('; ');
     if (description.length > 500) { setError('Shorten the item descriptions so the package summary is 500 characters or fewer.'); return; }
     setPending(true);
@@ -112,12 +112,24 @@ export function ShipmentForm({ requestId, staffId, staff }: { requestId: string;
       const createdAt = new Date().toISOString();
       const candidates = requestedTracking
         ? [requestedTracking]
-        : Array.from({ length: 5 }, () => `OGX-${Math.floor(10000000 + Math.random() * 90000000)}`);
+        : staff
+          ? [await runTransaction(db, async transaction => {
+            const counterRef = doc(db, 'counters', 'tracking');
+            const snapshot = await transaction.get(counterRef);
+            const year = new Date().getUTCFullYear();
+            const storedYear = Number(snapshot.data()?.year ?? year);
+            const nextSequence = storedYear === year ? Math.max(1, Number(snapshot.data()?.next_sequence ?? 1)) : 1;
+            transaction.set(counterRef, { year, next_sequence: nextSequence + 1, updated_at: new Date().toISOString() }, { merge: true });
+            return `SFT-${year}-${String(nextSequence).padStart(6, '0')}`;
+          })]
+          : Array.from({ length: 5 }, () => randomSwiftoraTrackingNumber());
       let tracking = '';
       for (const candidate of candidates) {
         try {
           const shipmentRef = doc(db, 'shipments', candidate);
           const eventRef = doc(db, 'shipments', candidate, 'events', `${candidate}-packed`);
+          const publicShipmentRef = doc(db, 'public_shipments', candidate);
+          const publicEventRef = doc(db, 'public_shipments', candidate, 'events', `${candidate}-packed`);
           const shipment = {
               tracking_number: candidate,
               customer_id: shipmentCustomerId,
@@ -125,6 +137,9 @@ export function ShipmentForm({ requestId, staffId, staff }: { requestId: string;
               request_id: requestId,
               origin: destinationMode === 'pickup' ? 'Pickup (Yaba, Lagos Office)' : senderAddress.trim(),
               destination: recipientAddress.trim(),
+              public_origin: destinationMode === 'pickup' ? 'Yaba, Lagos' : publicPlaceLabel(senderAddress, 'Origin'),
+              public_destination: publicPlaceLabel(recipientAddress, 'Destination'),
+              public_description: publicPackageDescription(cleanItems.map(item => `${item.quantity} × ${item.description.trim()}`).join('; ')),
               description,
               estimated_delivery: estimate,
               status: 'Packed',
@@ -144,6 +159,22 @@ export function ShipmentForm({ requestId, staffId, staff }: { requestId: string;
           const initialEvent = {
               status: 'Packed', occurred_at: createdAt, location: destinationMode === 'pickup' ? 'Yaba, Lagos Office' : senderAddress.trim(), note: 'Shipment created.', recorded_by: staffId,
           };
+          const publicShipment = {
+            tracking_number: candidate,
+            origin: shipment.public_origin,
+            destination: shipment.public_destination,
+            description: shipment.public_description,
+            estimated_delivery: shipment.estimated_delivery,
+            status: shipment.status,
+            created_at: shipment.created_at,
+            updated_at: shipment.updated_at,
+          };
+          const publicEvent = {
+            status: initialEvent.status,
+            occurred_at: initialEvent.occurred_at,
+            location: shipment.public_origin,
+            note: initialEvent.note,
+          };
 
           if (staff) {
             // Staff can read the candidate first, preserving collision checks.
@@ -151,6 +182,8 @@ export function ShipmentForm({ requestId, staffId, staff }: { requestId: string;
               if ((await transaction.get(shipmentRef)).exists()) throw new Error('tracking-collision');
               transaction.set(shipmentRef, shipment);
               transaction.set(eventRef, initialEvent);
+              transaction.set(publicShipmentRef, publicShipment);
+              transaction.set(publicEventRef, publicEvent);
             });
           } else {
             // Customers are not allowed to read arbitrary shipment IDs. A
@@ -159,6 +192,8 @@ export function ShipmentForm({ requestId, staffId, staff }: { requestId: string;
             const batch = writeBatch(db);
             batch.set(shipmentRef, shipment);
             batch.set(eventRef, initialEvent);
+            batch.set(publicShipmentRef, publicShipment);
+            batch.set(publicEventRef, publicEvent);
             await batch.commit();
           }
           tracking = candidate;
@@ -204,7 +239,7 @@ export function ShipmentForm({ requestId, staffId, staff }: { requestId: string;
                 <label className="select-field">Shipper<select value={customerId} onChange={event => setCustomerId(event.target.value)}><option value="">Select One</option>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.full_name || customer.email}</option>)}</select></label>
                 <div className="shipper-lookup"><InputField label="Shipper email lookup" name="shipper-email" type="email" value={shipperEmail} onChange={event => { setShipperEmail(event.target.value); setLookupMessage(''); }} placeholder="customer@email.com" /><button className="secondary-button" type="button" onClick={lookupCustomer} disabled={pending}>Look up</button>{lookupMessage && <FormFeedback message={lookupMessage} />}</div>
               </> : <div className="customer-self"><span>Shipper</span><strong>Your account</strong><small>This shipment will be assigned to your customer account.</small></div>}
-              <InputField label="Tracking Number" name="tracking-number" value={trackingNumber} onChange={event => setTrackingNumber(event.target.value)} placeholder="Auto-generated" autoCapitalize="characters" />
+              {staff ? <InputField label="Waybill / Tracking Number" name="tracking-number" value={trackingNumber} onChange={event => setTrackingNumber(event.target.value.toUpperCase())} placeholder="SFT-2026-000001 (optional)" autoCapitalize="characters" /> : <div className="customer-self"><span>Waybill number</span><strong>Assigned by Swiftora operations</strong><small>Your waybill appears after the shipment is submitted.</small></div>}
               <InputField label="Estimated delivery date" name="estimate" type="date" value={estimate} onChange={event => setEstimate(event.target.value)} required />
             </div>
           </section>

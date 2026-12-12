@@ -14,13 +14,14 @@ import type { TrackingEvent, TrackingPoint } from './data';
 type SheetPosition = 'collapsed' | 'half' | 'expanded';
 
 function trackingIdFromPath(pathname: string) {
-  const match = pathname.match(/^\/shipments\/([^/]+)$/);
+  const match = pathname.match(/^\/(?:shipments|track)\/([^/]+)$/);
   return match && match[1] !== 'new' && match[1] !== 'orders' ? decodeURIComponent(match[1]) : '';
 }
 
 export function ShipmentMapShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const tracking = trackingIdFromPath(pathname);
+  const publicTracking = pathname.startsWith('/track/');
   const isOrders = pathname.startsWith('/shipments/orders');
   const isHome = pathname === '/shipments';
   const mapView = isHome || isOrders || Boolean(tracking);
@@ -36,11 +37,15 @@ export function ShipmentMapShell({ children }: { children: ReactNode }) {
   const panelRef = useRef<HTMLElement | null>(null);
   const dragStart = useRef<number | null>(null);
 
-  useEffect(() => onAuthStateChanged(firebaseAuth(), user => setUserId(user?.uid ?? '')), []);
+  useEffect(() => {
+    if (publicTracking) { setUserId('public'); return;
+    }
+    return onAuthStateChanged(firebaseAuth(), user => setUserId(user?.uid ?? ''));
+  }, [publicTracking]);
 
   useEffect(() => {
     setUserPosition(null);
-    if (!mapView || !userId || typeof navigator === 'undefined' || !navigator.geolocation) return;
+    if (!mapView || publicTracking || !userId || typeof navigator === 'undefined' || !navigator.geolocation) return;
     const watchId = navigator.geolocation.watchPosition(
       position => setUserPosition({
         latitude: position.coords.latitude,
@@ -52,7 +57,7 @@ export function ShipmentMapShell({ children }: { children: ReactNode }) {
       { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
     );
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [mapView, userId]);
+  }, [mapView, publicTracking, userId]);
 
   useEffect(() => {
     // Start every mobile view at the half-open position so the map remains
@@ -64,13 +69,14 @@ export function ShipmentMapShell({ children }: { children: ReactNode }) {
       setSearchQuery(new URLSearchParams(window.location.search).get('q')?.trim() ?? '');
     }
     if (!tracking || !userId) return;
+    const collectionRoot = publicTracking ? 'public_shipments' : 'shipments';
     const stopLocations = onSnapshot(
-      query(collection(firebaseDb(), 'shipments', tracking, 'locations'), orderBy('recorded_at', 'asc'), limit(300)),
+      query(collection(firebaseDb(), collectionRoot, tracking, 'locations'), orderBy('recorded_at', 'asc'), limit(300)),
       snapshot => setPoints(snapshot.docs.map(item => ({ ...item.data() } as TrackingPoint)).filter(item => Number.isFinite(item.latitude) && Number.isFinite(item.longitude) && typeof item.recorded_at === 'string')),
       () => setPoints([]),
     );
     const stopEvents = onSnapshot(
-      collection(firebaseDb(), 'shipments', tracking, 'events'),
+      collection(firebaseDb(), collectionRoot, tracking, 'events'),
       snapshot => setEventPoints(snapshot.docs
         .map(item => ({ id: item.id, ...item.data() } as TrackingEvent))
         .sort((a, b) => a.occurred_at.localeCompare(b.occurred_at))
@@ -81,7 +87,7 @@ export function ShipmentMapShell({ children }: { children: ReactNode }) {
       () => setEventPoints([]),
     );
     return () => { stopLocations(); stopEvents(); };
-  }, [tracking, userId]);
+  }, [publicTracking, tracking, userId]);
 
   useEffect(() => {
     if (!mapView || !panelRef.current) return;
@@ -117,10 +123,10 @@ export function ShipmentMapShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className={`shipment-map-shell shipment-map-shell-${view}`} data-sheet-position={sheetPosition}>
+    <div className={`shipment-map-shell shipment-map-shell-${view}${publicTracking ? ' shipment-map-shell-public' : ''}`} data-sheet-position={sheetPosition}>
       <GoogleMapSurface points={points.length ? points : eventPoints} routeKey={tracking} recenterKey={recenterKey} mapPadding={mapPadding} userPosition={userPosition} />
       <div className="shipment-map-top-controls">
-        {tracking ? <div className="shipment-map-selection"><Link className="shipment-map-back" href="/shipments" aria-label="Back to shipments"><Icon name="chevron" /></Link><div><span>Tracking shipment</span><strong>{tracking}</strong></div></div> : isHome ? <ShipmentSearch key={searchQuery} query={searchQuery} /> : <div className="shipment-map-selection"><div><span>Swiftora operations</span><strong>Shipping orders</strong></div></div>}
+        {tracking ? <div className="shipment-map-selection"><Link className="shipment-map-back" href={publicTracking ? '/track' : '/shipments'} aria-label={publicTracking ? 'Track another shipment' : 'Back to shipments'}><Icon name="chevron" /></Link><div><span>{publicTracking ? 'Public tracking' : 'Tracking shipment'}</span><strong>{tracking}</strong></div></div> : isHome ? <ShipmentSearch key={searchQuery} query={searchQuery} /> : <div className="shipment-map-selection"><div><span>Swiftora operations</span><strong>Shipping orders</strong></div></div>}
       </div>
       <button className="shipment-map-recenter" type="button" onClick={() => setRecenterKey(value => value + 1)} aria-label="Recenter map"><Icon name="route" /></button>
       <section ref={panelRef} className="shipment-map-panel" aria-label={tracking ? 'Shipment details' : 'Shipment dashboard'}>
